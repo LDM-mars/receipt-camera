@@ -1,0 +1,56 @@
+{
+  "texts": [
+    {
+      "text": "PHOTO BOOTH",
+      "position": "top",
+      "size": "large",
+      "align": "center"
+    },
+    {
+      "text": "와 주셔서 감사합니다",
+      "position": "bottom",
+      "size": "medium",
+      "align": "center"
+    }
+  ],
+  "date_position": "bottom",
+  "date_align": "center",
+  "date_format": "%Y.%m.%d %H:%M",
+  "logo_top": "",
+  "logo_top_size": 60,
+  "logo_top_align": "center",
+  "logo_bottom": "",
+  "logo_bottom_size": 60,
+  "logo_bottom_align": "center",
+  "frame": "",
+  "font": "",
+  "layout": "1",
+  "ratio": "4:3",
+  "mirror": true,
+  "countdown": 3,
+  "result_seconds": 10,
+  "camera_name": "",
+  "keep_awake": true,
+  "gamma": 0.8,
+  "contrast": 1.0,
+  "clean": true,
+  "sharpen": "off",
+  "dither": "smooth",
+  "dot_size": 1,
+  "paper_dots": 512,
+  "cut": true,
+  "feed_lines": 4,
+  "printer": {
+    "type": "auto",
+    "name": "",
+    "device": "/dev/usb/lp0",
+    "host": "",
+    "port": 9100,
+    "timeout": 20.0
+  },
+  "winner_numbers": [],
+  "winner_title": "축하합니다! {n}번째 당첨!",
+  "winner_message": "이 영수증을 직원에게 보여주세요",
+  "admin_pin": "0000",
+  "data_dir": "data"
+}

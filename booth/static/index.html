@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>영수증 사진기</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+<main id="app" data-state="idle">
+  <section class="stage">
+    <div class="preview" id="preview">
+      <video id="video" autoplay playsinline muted></video>
+      <div class="preview-msg" id="previewMsg">카메라를 켜는 중…</div>
+      <div class="shot-progress" id="shotProgress"></div>
+      <div class="countdown" id="countdown"></div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <h1 class="title" id="title"></h1>
+
+    <div class="view idle-view">
+      <button class="shutter" id="shutter" type="button" aria-label="사진 찍기"><span></span></button>
+      <p class="hint" id="hint">버튼을 누르면 3초 뒤에 찍혀요</p>
+    </div>
+
+    <div class="view busy-view">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <p class="hint">사진 만드는 중…</p>
+    </div>
+
+    <div class="view result-view">
+      <div class="slot" id="slot"><img id="receipt" alt="영수증 사진"></div>
+      <p class="result-msg" id="resultMsg"></p>
+      <button class="again" id="again" type="button">한 장 더 찍기</button>
+    </div>
+
+    <div class="view error-view">
+      <p class="error-msg" id="errorMsg"></p>
+    </div>
+  </aside>
+
+  <div class="flash" id="flash"></div>
+  <div class="winner" id="winner" hidden>
+    <div class="confetti" id="confetti"></div>
+    <p class="winner-title" id="winnerTitle"></p>
+    <p class="winner-msg" id="winnerMsg"></p>
+    <img class="winner-slip" id="winnerSlip" alt="당첨 영수증">
+  </div>
+  <div class="badges" id="badges"></div>
+  <div class="admin-hotspot" id="adminHotspot" aria-hidden="true"></div>
+</main>
+
+<!-- 설정 화면 비밀번호 -->
+<div class="pin" id="pin" hidden>
+  <div class="pin-box">
+    <h2>관리자 비밀번호</h2>
+    <div class="pin-dots" id="pinDots"><i></i><i></i><i></i><i></i></div>
+    <p class="pin-msg" id="pinMsg"></p>
+    <div class="pin-keys" id="pinKeys">
+      <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button>
+      <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button>
+      <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button>
+      <button type="button" data-key="close" class="pin-sub">닫기</button><button type="button" data-key="0">0</button><button type="button" data-key="back" class="pin-sub">지우기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 화면 (admin.js가 채움) -->
+<div class="admin" id="admin" hidden></div>
+
+<script src="/static/app.js"></script>
+<script src="/static/admin.js"></script>
+</body>
+</html>

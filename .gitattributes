@@ -1,0 +1,6 @@
+# 줄바꿈 고정: 윈도우 배치 파일은 CRLF, 리눅스 스크립트는 LF (어디서 받아도 실행되게)
+* text=auto
+*.bat text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
