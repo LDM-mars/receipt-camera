@@ -159,6 +159,21 @@
     return { audio: false, video: v };
   }
 
+  // 가상 카메라·적외선(얼굴 인식) 카메라는 화면이 까맣게 나와서 자동 선택에서 뺌
+  const NOT_REAL_CAMERA = /virtual|\bir\b|infrared|snap camera|xsplit|manycam|nvidia broadcast|mirametrix/i;
+
+  function pickCamera(cams, name, currentId) {
+    if (name) {
+      // 설정에서 고른 이름이 있으면 그 카메라 (이 PC에 없으면 아래 자동 선택)
+      const want = name.toLowerCase();
+      const byName = cams.find((d) => d.label.toLowerCase().includes(want));
+      if (byName) return byName;
+    }
+    const current = cams.find((d) => d.deviceId === currentId);
+    if (current && !NOT_REAL_CAMERA.test(current.label)) return current;
+    return cams.find((d) => d.label && !NOT_REAL_CAMERA.test(d.label)) || current;
+  }
+
   function stopCamera() {
     if (stream) stream.getTracks().forEach((t) => t.stop());
     stream = null;
@@ -176,15 +191,17 @@
     cameraStarting = true;
     try {
       let s = await md.getUserMedia(constraints());
-      if (screen.camera_name) {
-        // 카메라가 여러 개면 이름 일부로 고름 (이름은 권한을 받은 뒤에만 보임)
-        const want = screen.camera_name.toLowerCase();
-        const devices = await md.enumerateDevices();
-        const found = devices.find((d) => d.kind === "videoinput" && d.label.toLowerCase().includes(want));
-        const current = s.getVideoTracks()[0].getSettings().deviceId;
-        if (found && found.deviceId !== current) {
+      // 카메라 이름은 권한을 받은 뒤에만 보여서, 일단 켠 다음 맞는 카메라로 바꿈
+      const cams = (await md.enumerateDevices()).filter((d) => d.kind === "videoinput");
+      const current = s.getVideoTracks()[0].getSettings().deviceId;
+      const found = pickCamera(cams, screen.camera_name, current);
+      if (found && found.deviceId !== current) {
+        try {
+          const s2 = await md.getUserMedia(constraints(found.deviceId));
           s.getTracks().forEach((t) => t.stop());
-          s = await md.getUserMedia(constraints(found.deviceId));
+          s = s2;
+        } catch (e) {
+          // 고른 카메라가 안 켜지면 처음 켠 카메라를 그대로 씀
         }
       }
       stream = s;

@@ -299,7 +299,7 @@
   }
 
   function tabShoot() {
-    const camera = select(bind("camera_name"), [["", "첫 번째 카메라"]]);
+    const camera = select(bind("camera_name"), [["", "자동 (가상·적외선 카메라 제외)"]]);
     if (draft.camera_name) camera.append(el("option", { value: draft.camera_name }, draft.camera_name));
     camera.value = draft.camera_name;
     if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {
