@@ -2,6 +2,7 @@
 
   python3 run.py                        서버를 켜고 브라우저로 화면을 엶
   python3 run.py --kiosk                행사용 전체화면 (윈도우는 kiosk.bat)
+  python3 run.py --ipad                 아이패드 사파리에서 https로 접속 (이 컴퓨터는 서버·프린터만)
   python3 run.py --print-file 사진.jpg   사진 한 장으로 영수증을 만들어 바로 출력 (밝기 맞출 때)
   python3 run.py --list-printers        연결된 프린터 이름 보기
 """
@@ -58,6 +59,8 @@ def open_kiosk(url, profile_dir):
 def main():
     parser = argparse.ArgumentParser(description="영수증 사진기")
     parser.add_argument("--kiosk", action="store_true", help="행사용 전체화면으로 열기")
+    parser.add_argument("--ipad", action="store_true",
+                        help="같은 와이파이의 아이패드가 https로 접속하게 열기 (openssl 필요)")
     parser.add_argument("--print-file", metavar="사진", help="사진 한 장으로 영수증을 만들어 출력하고 끝냄")
     parser.add_argument("--list-printers", action="store_true", help="연결된 프린터 이름을 보여주고 끝냄")
     parser.add_argument("--port", type=int, default=8100)
@@ -116,8 +119,18 @@ def main():
         print("출력했어요." if result["printed"] else "미리보기 모드라 출력하지 않았어요 (이미지만 만들었어요).")
         return
 
+    host, ssl_context, certs = "127.0.0.1", None, None
+    if args.ipad:
+        from booth import tls
+        try:
+            certs = tls.ensure_certs(Path(cfg["_data_dir"]) / "certs")
+            ssl_context = tls.server_context(certs)
+        except (tls.CertError, OSError, ValueError) as e:
+            print(f"[오류] {e}")
+            sys.exit(1)
+        host = "0.0.0.0"
     try:
-        server = make_server(booth, "127.0.0.1", args.port)
+        server = make_server(booth, host, args.port, ssl_context, certs.ca if certs else None)
     except OSError as e:
         print(f"\n[오류] {args.port}번 포트를 쓸 수 없어요: {e}")
         print("  이미 프로그램이 켜져 있지 않은지 확인하거나, 다른 포트로 실행하세요. 예) run.bat --port 8101")
@@ -126,16 +139,32 @@ def main():
     status = booth.printer.status()
     print("=" * 60)
     print(" 영수증 사진기가 실행되었어요.")
-    print(f"  화면 주소: {url}")
+    if args.ipad:
+        addrs = [(name, ip) for name, ip in tls.interface_ips() if ip in certs.ips]
+        print("  아이패드 사파리에서 열 주소 (아이패드와 같은 와이파이에 있는 것):")
+        for name, ip in addrs:
+            print(f"    https://{ip}:{args.port}   ({name})" if name else f"    https://{ip}:{args.port}")
+        if not addrs:
+            print("    (네트워크 주소를 찾지 못했어요. 와이파이 연결을 확인하세요)")
+        print("  처음 열면 '연결이 비공개로 설정되어 있지 않습니다' 경고가 나와요:")
+        print("    세부사항 보기 → 이 웹 사이트 방문 → 카메라 허용")
+        ip0 = addrs[0][1] if addrs else "주소"
+        print(f"  경고를 없애려면 (한 번만): https://{ip0}:{args.port}/booth-ca.crt 열어서 프로파일 받기")
+        print("    → 설정 > 일반 > VPN 및 기기 관리 > 설치")
+        print("    → 설정 > 일반 > 정보 > 인증서 신뢰 설정 > 'Receipt Camera CA' 켜기")
+    else:
+        print(f"  화면 주소: {url}")
     print(f"  프린터:    {booth.printer.label}")
     if status.get("message"):
         print(f"             ({status['message']})")
     print(f"  사진 저장: {booth.photo_dir}")
-    print("  설정 화면: 화면 왼쪽 위 구석을 3초 누르기 (또는 F2)")
+    print("  설정 화면: 화면 오른쪽 위 구석을 1초 누르기 (또는 F2)")
     print("  끄려면 이 창에서 Ctrl+C")
     print("=" * 60)
     sys.stdout.flush()
-    if args.kiosk:
+    if args.ipad:
+        pass  # 화면은 아이패드에서 엶
+    elif args.kiosk:
         open_kiosk(url, Path(cfg["_data_dir"]) / "browser-profile")
     elif not args.no_browser:
         try:

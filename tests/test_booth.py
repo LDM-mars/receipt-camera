@@ -4,13 +4,15 @@ import csv
 import io
 import json
 import os
+import shutil
 import socket
+import ssl
 import sys
 import tempfile
 import threading
 import unittest
 from datetime import datetime
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPSConnection
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -18,7 +20,7 @@ os.environ["BOOTH_QUIET"] = "1"
 
 from PIL import Image, ImageDraw  # noqa: E402
 
-from booth import config, imaging  # noqa: E402
+from booth import config, imaging, tls  # noqa: E402
 from booth import printer as printers  # noqa: E402
 from booth.server import Booth, BoothError, make_server  # noqa: E402
 from booth.stats import Stats  # noqa: E402
@@ -764,6 +766,91 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(len(res["events"]), 2)
         self.assertEqual(self.shoot_json(1)[1]["number"], 1)
         self.assertEqual(self.post("/api/admin/export", {"event_id": 999}, admin=True)[0], 404)
+
+
+@unittest.skipUnless(shutil.which("openssl"), "openssl 없음")
+class TlsTest(unittest.TestCase):
+    """아이패드용 https: 인증서 만들기와 https 서버."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.cert_dir = Path(cls.tmp.name) / "certs"
+        cls.certs = tls.ensure_certs(cls.cert_dir, ips=["192.168.0.5"])
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_certs_reused_then_renewed_for_new_ip(self):
+        self.assertIn("192.168.0.5", self.certs.ips)
+        self.assertIn("127.0.0.1", self.certs.ips)
+        self.assertIn(tls.HOTSPOT_IP, self.certs.ips)
+        ca = self.certs.ca.read_bytes()
+        leaf = self.certs.cert.read_bytes()
+        again = tls.ensure_certs(self.cert_dir, ips=["192.168.0.5"])
+        self.assertEqual(again.cert.read_bytes(), leaf)       # 같은 주소면 그대로 씀
+        moved = tls.ensure_certs(self.cert_dir, ips=["172.16.3.9"])
+        self.assertNotEqual(moved.cert.read_bytes(), leaf)    # 주소가 바뀌면 서버 인증서만 새로
+        self.assertEqual(moved.ca.read_bytes(), ca)           # CA는 그대로 (아이패드에 다시 설치 안 해도 됨)
+        self.assertIn("172.16.3.9", moved.ips)
+        if os.name != "nt":
+            self.assertEqual(moved.key.stat().st_mode & 0o077, 0)
+
+    def test_https_server(self):
+        certs = tls.ensure_certs(self.cert_dir, ips=["192.168.0.5"])
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        booth = Booth(make_cfg(tmp.name), printer=RecordingPrinter())
+        self.addCleanup(booth.stats.close)
+        server = make_server(booth, "127.0.0.1", 0, tls.server_context(certs), certs.ca)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        port = server.server_address[1]
+
+        def get(path, ctx):
+            conn = HTTPSConnection("127.0.0.1", port, timeout=10, context=ctx)
+            try:
+                conn.request("GET", path)
+                res = conn.getresponse()
+                return res.status, res.getheader("Content-Type", ""), res.read()
+            finally:
+                conn.close()
+
+        # CA를 믿지 않는 기기 (아이패드에 아직 설치 안 한 상태): 연결이 거부돼도 서버는 계속 돎
+        with self.assertRaises(ssl.SSLError):
+            get("/api/status", ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT))  # 믿는 CA 없음
+        # 평문 http로 들어와도 끊기만 하고 서버는 멈추지 않음
+        with socket.create_connection(("127.0.0.1", port), timeout=5) as raw:
+            raw.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+            try:
+                raw.recv(100)
+            except ConnectionError:
+                pass
+
+        trusted = ssl.create_default_context(cafile=str(certs.ca))  # IP 주소까지 확인함
+        status, _, data = get("/api/status", trusted)
+        self.assertEqual(status, 200)
+        self.assertIn("screen", json.loads(data))
+        status, ctype, data = get("/booth-ca.crt", trusted)
+        self.assertEqual(status, 200)
+        self.assertEqual(ctype, "application/x-x509-ca-cert")
+        self.assertEqual(data, certs.ca.read_bytes())
+
+    def test_no_ca_route_on_plain_server(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        booth = Booth(make_cfg(tmp.name), printer=RecordingPrinter())
+        self.addCleanup(booth.stats.close)
+        server = make_server(booth, "127.0.0.1", 0)
+        self.addCleanup(server.server_close)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        conn = HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+        conn.request("GET", "/booth-ca.crt")
+        self.assertEqual(conn.getresponse().status, 404)
+        conn.close()
 
 
 class PreviewModeTest(unittest.TestCase):

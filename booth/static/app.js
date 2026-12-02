@@ -156,6 +156,7 @@
   function constraints(deviceId) {
     const v = { width: { ideal: 1920 }, height: { ideal: 1080 } };
     if (deviceId) v.deviceId = { exact: deviceId };
+    else v.facingMode = { ideal: "user" };  // 태블릿은 앞 카메라 (웹캠만 있는 노트북은 상관없음)
     return { audio: false, video: v };
   }
 
@@ -206,6 +207,7 @@
       }
       stream = s;
       video.srcObject = s;
+      video.play().catch(() => {});  // 아이패드 사파리는 autoplay만으로 안 켜질 때가 있음
       s.getVideoTracks()[0].addEventListener("ended", () => {
         stopCamera();
         setCameraProblem("카메라 연결이 끊겼어요");
@@ -360,7 +362,8 @@
     backTimer = setTimeout(() => { if (my === session) backToIdle(); }, screen.result_seconds * 1000);
   }
 
-  // ---------- 설정 화면 들어가기 (왼쪽 위 구석 3초 또는 F2) ----------
+  // ---------- 설정 화면 들어가기 (오른쪽 위 구석 1초 또는 F2) ----------
+  const ADMIN_HOLD_MS = 1000;  // admin.css의 hold 애니메이션 시간과 맞춤
 
   function openAdmin() {
     if (state === "countdown" || state === "processing" || !window.BoothAdmin) return;
@@ -376,7 +379,7 @@
     pressTimer = setTimeout(() => {
       hotspot.classList.remove("pressing");
       openAdmin();
-    }, 3000);
+    }, ADMIN_HOLD_MS);
   });
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) {
     hotspot.addEventListener(ev, () => {

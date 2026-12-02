@@ -24,6 +24,8 @@ html, body {
   word-break: keep-all; /* 한글을 글자 중간이 아니라 띄어쓰기에서 줄바꿈 */
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;              /* 아이패드: 길게 누를 때 뜨는 메뉴 끔 */
+  -webkit-tap-highlight-color: transparent; /* 아이패드: 누를 때 회색 깜빡임 끔 */
   touch-action: manipulation;
 }
 
@@ -34,6 +36,7 @@ body.hide-cursor, body.hide-cursor * { cursor: none !important; }
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   gap: var(--pad);
   height: 100vh;
+  height: 100dvh; /* 아이패드 사파리: 주소창을 뺀 실제 높이 */
   padding: var(--pad);
 }
 

@@ -6,6 +6,8 @@ import json
 import os
 import re
 import secrets
+import socket
+import ssl
 import sys
 import threading
 import time
@@ -408,6 +410,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_file_or_404(booth.assets_dir / m.group(0) if m else None)
             elif path == "/api/status":
                 self._send_json(booth.status())
+            elif path == "/booth-ca.crt" and getattr(self.server, "ca_cert", None):
+                # 아이패드에 설치하면 인증서 경고가 사라짐 (사파리가 프로파일로 받음)
+                self._send_bytes(Path(self.server.ca_cert).read_bytes(), "application/x-x509-ca-cert")
             elif path in ("/api/admin/settings", "/api/admin/stats"):
                 def get():
                     booth.check_admin(self.headers.get(ADMIN_HEADER))
@@ -530,9 +535,38 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     # 윈도우에서 켜 두면 같은 포트로 프로그램이 두 번 켜져도 오류가 안 나서 끔
     allow_reuse_address = os.name != "nt"
+    ssl_context = None
+    ca_cert = None
+
+    def finish_request(self, request, client_address):
+        if self.ssl_context is None:
+            super().finish_request(request, client_address)
+            return
+        # https: 연결마다 이 작업 쓰레드에서 암호화를 시작해서, 느린 기기가 다른 접속을 막지 않게 함
+        request.settimeout(15)
+        try:
+            conn = self.ssl_context.wrap_socket(request, server_side=True)
+        except (ssl.SSLError, OSError):
+            return  # 인증서를 아직 믿지 않는 기기가 끊은 경우 등 (정상)
+        try:
+            conn.settimeout(None)
+            super().finish_request(conn, client_address)
+        finally:
+            try:
+                conn.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            conn.close()
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionError, ssl.SSLError, TimeoutError)):
+            return  # 기기가 연결을 먼저 끊은 경우
+        super().handle_error(request, client_address)
 
 
-def make_server(booth, host="127.0.0.1", port=8100):
+def make_server(booth, host="127.0.0.1", port=8100, ssl_context=None, ca_cert=None):
     server = Server((host, port), Handler)
     server.booth = booth
+    server.ssl_context = ssl_context
+    server.ca_cert = ca_cert
     return server

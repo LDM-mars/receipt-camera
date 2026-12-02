@@ -3,24 +3,24 @@
 .admin-hotspot {
   position: fixed;
   top: 0;
-  left: 0;
+  right: 0;
   width: 90px;
   height: 90px;
   z-index: 5;
   touch-action: none;
 }
 
-/* 누르고 있는 동안 3초짜리 원이 차오름 */
+/* 누르고 있는 동안 1초짜리 원이 차오름 (app.js의 ADMIN_HOLD_MS와 맞춤) */
 .admin-hotspot.pressing::after {
   content: "";
   position: absolute;
   top: 18px;
-  left: 18px;
+  right: 18px;
   width: 44px;
   height: 44px;
   border-radius: 50%;
   background: conic-gradient(rgba(255, 255, 255, 0.7) var(--p, 0%), rgba(255, 255, 255, 0.12) 0);
-  animation: hold 3s linear forwards;
+  animation: hold 1s linear forwards;
 }
 
 @property --p {
@@ -355,14 +355,24 @@ select.text option { background: #222; }
 .pv-paper img { display: block; width: 100%; image-rendering: auto; }
 .pv-note { margin: 0; color: var(--muted); font-size: 13px; }
 
-/* 좁은 화면: 탭을 위로, 미리보기를 아래로 */
+/* 좁은 화면 (세로로 세운 아이패드): 탭을 위로, 영수증 미리보기는 오른쪽에 영수증 폭으로 */
 @media (max-width: 900px) {
   .admin { padding: 0; }
   .admin-box { border-radius: 0; }
-  .admin-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) 38vh; }
-  .admin-tabs { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  .admin-main { grid-template-columns: minmax(0, 1fr) clamp(220px, 34vw, 280px); grid-template-rows: auto minmax(0, 1fr); }
+  .admin-tabs { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
   .admin-tabs button { white-space: nowrap; }
-  .admin-preview { border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .admin-form { padding: 8px 18px 24px; }
+  .admin-preview { padding: 12px; }
+  .pv-head { flex-wrap: wrap; gap: 6px; }
+  .pv-paper { flex: 0 1 auto; }  /* 흰 종이가 영수증 길이만큼만 (길면 스크롤) */
   .field { grid-template-columns: 1fr; gap: 6px; }
   .field-label { padding-top: 0; }
+}
+
+/* 휴대폰처럼 아주 좁은 화면: 미리보기를 아래로 (영수증은 가운데에 좁게) */
+@media (max-width: 560px) {
+  .admin-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) 38vh; }
+  .admin-preview { border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+  .pv-paper { align-self: center; width: min(100%, 260px); }
 }
